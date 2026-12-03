@@ -279,6 +279,35 @@ def deletePicture(msg, chat_id, user_id, chat_type, message_id):
 		telegram.sendMessage(chat_id, "That picture is not in the image history.", message_id)
 	return True
 
+def filedStyle(chat_id, picture):
+	"""The style the picture is filed under (e.g. Rubber stamp), so a #strict or #upscale of it is filed the same way.
+	Only the record changes: what is sent to the image model stays the same."""
+	source = store.get(chat_id, str(picture.get("message_id"))) or {}
+	if source.get("command") == PALETTE_COMMAND: # a palette's views ('vivid-8') are not styles to file a result under
+		return None
+	return (source.get("current") or "").replace(store.BASE, "") or None
+
+def withReference(msg, chat_id, chat_type, message, file_id):
+	"""A picture sent as a reply to another picture, with an instruction ("replace the logo on the shirt with this"):
+	the picture replied to is changed as the instruction says, with the one sent as the reference, as #strict does.
+	Returns (file_ids, message, filed style), or None if msg is not such a reply, and is handled as before.
+	file_ids is the two file_ids, picture replied to first, separated by a space (Telegram's never contain one): it is
+	kept as the result's source, so Retry sends both again. Not for an album (which picture would be the reference?),
+	nor for #upscale or #palette, which work on the picture sent, as before."""
+	replied = msg.get("reply_to_message") or {}
+	target = imageFileId(replied)
+	command, prompt, addressed = worker.parse_command(message, botName)
+	if not target or msg.get("media_group_id") or not (addressed or chat_type == "private"):
+		return None
+	if worker.wants_upscale(message, botName) or worker.wants_palette(message, botName):
+		return None
+	if not worker.without_tag(worker.STRICT, prompt):
+		return None # no instruction: variations of the picture sent, as before
+	print("[Telegram picture reply to a picture]: changing the picture replied to, with the one sent as the reference")
+	if not worker.wants_strict(message, botName):
+		message += ' #strict'
+	return target + ' ' + file_id, message, filedStyle(chat_id, replied)
+
 def parseTelegram(inbound):
 	"""Extract what the worker needs from a Telegram update. Returns None if it should be ignored."""
 	file_id = False
@@ -333,11 +362,7 @@ def parseTelegram(inbound):
 		replied_image = imageFileId(replied)
 		if replied_image and (addressed or chat_type == "private"):
 			file_id = replied_image
-			# the style the picture is filed under (e.g. Rubber stamp), so a #strict or #upscale of it is filed the same
-			# way. Only the record changes: what is sent to the image model stays the same.
-			source = store.get(chat_id, str(replied.get("message_id"))) or {}
-			if source.get("command") != PALETTE_COMMAND: # a palette's views ('vivid-8') are not styles to file a result under
-				source_style = (source.get("current") or "").replace(store.BASE, "") or None
+			source_style = filedStyle(chat_id, replied)
 			if worker.wants_palette(message, botName):
 				message_id = str(replied.get("message_id")) # the palette replies to the picture, so its buttons can find it
 			print("[Telegram reply to a picture]:", user, message)
@@ -362,6 +387,10 @@ def parseTelegram(inbound):
 	else:
 		print("[telegram]: unhandled message without text/photo/document")
 		return
+	if file_id and "text" not in msg:
+		reference = withReference(msg, chat_id, chat_type, message, file_id)
+		if reference:
+			file_id, message, source_style = reference
 	return chat_id, user, userRealName, message, chat_type, message_id, file_id, source_style, None, None
 
 def originalPrompt(msg):

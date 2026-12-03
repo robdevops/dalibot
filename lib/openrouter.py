@@ -232,11 +232,22 @@ STRICT_PROMPT = (
 	"and the art style."
 )
 
-def strict(image_bytes, note, model=None):
+REFERENCE_PROMPT = (
+	"Change the first image exactly as the following instructions say, and do nothing else: {note}\n"
+	"The second image is the reference the instructions refer to ('this', 'it', 'the logo', 'the face'): copy what it "
+	"shows faithfully, with its shapes, colours, any text and, for a person, their features, and fit it into the first "
+	"image naturally, matching its lighting, perspective and art style. Don't add anything else from the second image.\n"
+	"Keep everything the instructions do not ask to change in the first image as it is: the subject, the composition, "
+	"the colours, the lighting and the art style."
+)
+
+def strict(image_bytes, note, model=None, references=()):
 	"""One image: the user's picture changed as their note says, without the styles and viewpoints variations add.
+	With references (a picture sent with the note, such as a face or a logo), the note can put it into the picture.
 	Returns (True, image_bytes) or (False, error message)."""
-	data_url = 'data:image/png;base64,' + base64.b64encode(image_bytes).decode()
-	return _request({'prompt': STRICT_PROMPT.format(note=note), 'input_references': [{'type': 'image_url', 'image_url': {'url': data_url}}]}, model)
+	images = [image_bytes] + list(references)
+	prompt = (REFERENCE_PROMPT if references else STRICT_PROMPT).format(note=note)
+	return _request({'prompt': prompt, 'input_references': [{'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + base64.b64encode(one).decode()}} for one in images]}, model)
 
 def upscale(image_bytes, model=None):
 	"""Redraw a small or soft image as faithfully as the model can, at the model's full size.

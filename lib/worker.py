@@ -145,14 +145,19 @@ def redraw_picture(typing, chat_id, message_id, file_id, caption, command, what,
 	if pending and edit_message_id:
 		pending.start()
 	print(f"Detected a picture to {what}; downloading from telegram")
-	image_url = telegram.getFileURL(file_id)
-	if not image_url:
-		return error_to_telegram(chat_id, "error fetching image from Telegram", message_id)
-	success, cropped, image_data = prepare_image(image_url)
-	if not success:
-		return error_to_telegram(chat_id, image_data, message_id)
-	print(f"Uploading image to OpenRouter to {what}")
-	success, image = redraw(image_data)
+	pictures = [] # the picture to change, then any reference picture sent with it
+	for i, one in enumerate(file_id.split(' ')):
+		image_url = telegram.getFileURL(one)
+		if not image_url:
+			return error_to_telegram(chat_id, "error fetching image from Telegram", message_id)
+		success, was_cropped, image_data = prepare_image(image_url, square=(i == 0)) # a reference keeps its shape: cropping could cut off part of a logo
+		if not success:
+			return error_to_telegram(chat_id, image_data, message_id)
+		if i == 0:
+			cropped = was_cropped
+		pictures.append(image_data)
+	print(f"Uploading image to OpenRouter to {what}" + (" with a reference picture" if len(pictures) > 1 else ""))
+	success, image = redraw(*pictures)
 	if not success:
 		return error_to_telegram(chat_id, image or "The image model returned nothing.", message_id)
 	sent = False
@@ -185,11 +190,12 @@ def upscale_picture(typing, chat_id, message_id, file_id, prompt, command, model
 
 def strict_picture(typing, chat_id, message_id, file_id, prompt, command, model, style=None, pending=None, edit_message_id=None):
 	"""A picture posted with #strict and an instruction in its caption: one image of that picture changed as the
-	instruction says, with none of the extra styles and viewpoints that variations add."""
+	instruction says, with none of the extra styles and viewpoints that variations add. file_id can also be two,
+	separated by a space: the picture to change and a reference picture for the instruction ("replace the logo with this")."""
 	note = without_tag(STRICT, prompt)
 	if not note:
 		return error_to_telegram(chat_id, "Add what you want changed, for example: #strict make it night time", message_id)
-	redraw_picture(typing, chat_id, message_id, file_id, note, command, 'change as asked', lambda image: openrouter.strict(image, note, model), style,
+	redraw_picture(typing, chat_id, message_id, file_id, note, command, 'change as asked', lambda image, *references: openrouter.strict(image, note, model, references), style,
 		keyboard=telegram.retryKeyboard(command), pending=pending, edit_message_id=edit_message_id)
 
 def parse_command(message, botName):
@@ -446,7 +452,9 @@ def bytesio_to_file(image_bytesio, filename):
 		print("Saved", filename)
 	return
 
-def prepare_image(image_url):
+def prepare_image(image_url, square=True):
+	"""(True, cropped, PNG bytes) of the picture at image_url, centre-cropped to a square unless square is False, and
+	made smaller until it fits config_max_upload_size; or (False, False, a message for the user)."""
 	try:
 		from PIL import Image
 	except ModuleNotFoundError:
@@ -466,7 +474,7 @@ def prepare_image(image_url):
 		return False, False, message
 	width, height = im.size
 	cropped=False
-	if width != height:
+	if width != height and square:
 		print("Cropping to center while preserving shortest edge")
 		crop = min(width, height)
 		left = (width - crop) // 2
@@ -486,7 +494,7 @@ def prepare_image(image_url):
 		filesize = len(image_bytesio)
 		size_deviation = filesize / config_max_upload_size
 		print("Resizing from {:,} px; {:,} bytes; factor: {:.3f}".format(im.size[0], filesize, size_deviation))
-		new_width = new_height = im.size[0] / size_deviation**0.55
+		new_width, new_height = (side / size_deviation**0.55 for side in im.size)
 		# resize from original to preserve quality
 		# im = im_backup.resize((int(new_width), int(new_height)))
 		# resize successively to increase speed
