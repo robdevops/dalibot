@@ -4,7 +4,7 @@ STYLES = {
 	'8bit':        ('8-bit', 'as 8-bit pixel art'),
 	'anime':       ('Anime', 'as anime art'),
 	'birdseye':    ("Bird's eye", "seen from a bird's eye view"),
-	'bw':          ('Black & white', 'dramatic black and white'),
+	'bw':          ('Black & white', 'in black & white'),
 	'cartoon':     ('Cartoon', 'as a cartoon'),
 	'comicbook':   ('Comic book', 'as a comic book illustration'),
 	'picasso':     ('Cubism', 'Picasso-inspired Cubism'), # the button was 'Picasso'; the key stays, so old images still show
@@ -27,19 +27,17 @@ STYLES = {
 # Phrases of styles that have been removed or renamed: the bot still takes them off an old caption when it has to
 # recover the prompt from one, so 'Pablo Picasso' is not sent back to a model that refuses it.
 RETIRED_CUES = ['in the style of Pablo Picasso', 'in the style of Salvador Dalí', 'as a hand drawn illustration', 'as a pencil sketch',
-	'as a tattoo design', 'as an oil painting', 'in the style of Cubism', 'in the style of Claude Monet', 'in the style of Vincent van Gogh', 'as a 3D render', 'in black & white']
+	'as a tattoo design', 'as an oil painting', 'in the style of Cubism', 'in the style of Claude Monet', 'in the style of Vincent van Gogh', 'as a 3D render']
 
 # Buttons that change the camera angle, not the art style: the prompt keeps its own style words (an oil painting stays
 # an oil painting, seen from above), and variations don't use them as a style.
 VIEWPOINTS = {'birdseye', 'wormseye'}
 
-import re, unicodedata
+import unicodedata
 
 def fold(text):
-	"""Lower-case, strip accents and spell out '&', so 'Dalí' matches 'Dali', 'Photo' matches 'PHOTOGRAPH' and
-	'Black & white' matches 'black and white'."""
-	text = ''.join(c for c in unicodedata.normalize('NFKD', text) if not unicodedata.combining(c)).casefold()
-	return re.sub(r'\s*&\s*', ' and ', text)
+	"""Lower-case and strip accents, so 'Dalí' matches 'Dali' and 'Photo' matches 'PHOTOGRAPH'."""
+	return ''.join(c for c in unicodedata.normalize('NFKD', text) if not unicodedata.combining(c)).casefold()
 
 def contains_label(text, label):
 	return fold(label) in fold(text)
