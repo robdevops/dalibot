@@ -55,8 +55,9 @@ fi
 [[ -s bot.py ]] || ln -vs ../bot.py bot.py
 [[ -s lib ]] || ln -vs ../lib lib
 
-rm -f dalibot_${PLATFORM}.zip
-zip -rq dalibot_${PLATFORM}.zip . && echo -e "\ndalibot_${PLATFORM}.zip created."
+ZIP=${MYDIR}/staging/dalibot_${PLATFORM}.zip
+rm -f "$ZIP"
+zip -rq "$ZIP" . && echo -e "\nCreated ${ZIP} (Python ${PY_VERSION:-$(python3 -V | cut -d' ' -f2 | cut -d. -f1,2)}, $PLATFORM)"
 
 echo "Upload it to your function, then set your config as environment variables."
 echo "See ${MYDIR}/doc/serverless.md for help"
