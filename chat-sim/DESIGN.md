@@ -199,15 +199,17 @@ The transcript is derived from the segments. The UI shows `events.filter(e => e.
 
 ## 7. Languages
 
-Required at launch, in your priority order:
+Required languages, as given:
 
-| # | Language | Locale | Share | Priority | Notes |
-|---|---|---|---|---|---|
-| 1 | English | `en` | 39.50% | Very high | Source language |
-| 2 | Simplified Chinese | `zh-Hans` | 21.90% | Very high | Biggest technical impact: fonts, line breaking, typing speed, distribution in China |
-| 3 | German | `de` | 2.89% | Very high | Longest strings: the UI must allow ~35% growth over English |
-| 4 | Spanish | `es` | 5.54% | High | |
-| 5 | French | `fr` | 2.44% | High | Space before `% : ? !` (narrow no-break space); 0 is singular |
+```
+1	🇬🇧 English	39.50%	100	Very high
+2	🇨🇳 Simplified Chinese	21.90%	21	Very high
+3	🇩🇪 German	2.89%	20	Very high
+4	🇪🇸 Spanish	5.54%	9	High
+5	🇫🇷 French	2.44%	9	High
+```
+
+Locale codes used below: `en`, `zh-Hans`, `de`, `es`, `fr`.
 
 ### 7.1 Stories: one structure, translated line by line
 
