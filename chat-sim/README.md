@@ -11,4 +11,5 @@ cd prototype && npm install
 npm run compile                 # .ink -> ink JSON
 npm run play -- 1,1,2,1,0       # one route: timeline + notifications that would be scheduled
 npm run explore                 # walk every route: endings reached, dead ends, loops
+npm run i18n                    # one story shown in en, zh-Hans, de, es, fr from per-language tables
 ```

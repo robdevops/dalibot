@@ -3,19 +3,76 @@
   "format": 1,
   "id": "org.example.signal-fire",
   "version": "1.0.0",
-  "title": "Signal Fire",
+  "title": {
+    "en": "Signal Fire",
+    "zh-Hans": "信号之火",
+    "de": "Signalfeuer",
+    "es": "Señal de fuego",
+    "fr": "Feu de détresse"
+  },
   "author": "Example",
   "story": "story.ink.json",
   "minEngine": "1.0",
   "theme": "theme.json",
   "characters": {
-    "wren": { "name": "Wren", "avatar": "assets/wren.png", "notificationTitle": "Wren" }
+    "wren": {
+      "name": {
+        "en": "Wren",
+        "zh-Hans": "雷恩"
+      },
+      "avatar": "assets/wren.png",
+      "notificationTitle": {
+        "en": "Wren",
+        "zh-Hans": "雷恩"
+      }
+    }
   },
   "endings": {
-    "saved": { "title": "Safe Harbour" },
-    "alone": { "title": "Unseen" },
-    "dark":  { "title": "Lights Out" }
+    "saved": {
+      "title": {
+        "en": "Safe Harbour",
+        "zh-Hans": "平安靠港",
+        "de": "Sicherer Hafen",
+        "es": "Puerto seguro",
+        "fr": "Bon port"
+      }
+    },
+    "alone": {
+      "title": {
+        "en": "Unseen",
+        "zh-Hans": "无人知晓",
+        "de": "Ungesehen",
+        "es": "Invisible",
+        "fr": "Invisible"
+      }
+    },
+    "dark": {
+      "title": {
+        "en": "Lights Out",
+        "zh-Hans": "熄灯",
+        "de": "Licht aus",
+        "es": "Apagón",
+        "fr": "Extinction des feux"
+      }
+    }
   },
-  "timing": { "typingMsPerChar": 45, "typingMinMs": 1200, "typingMaxMs": 6000, "notifyGapMs": 60000 },
-  "assets": "assets/"
+  "timing": {
+    "typingMsPerChar": {
+      "default": 45,
+      "zh-Hans": 140
+    },
+    "typingMinMs": 1200,
+    "typingMaxMs": 6000,
+    "notifyGapMs": 60000
+  },
+  "assets": "assets/",
+  "locales": [
+    "en",
+    "zh-Hans",
+    "de",
+    "es",
+    "fr"
+  ],
+  "sourceLocale": "en",
+  "strings": "locales/"
 }
