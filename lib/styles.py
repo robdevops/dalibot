@@ -10,6 +10,7 @@ STYLES = {
 	'picasso':     ('Cubism', 'Picasso-inspired Cubism'), # the button was 'Picasso'; the key stays, so old images still show
 	'cyberpunk':   ('Cyberpunk', 'as cyberpunk art'),
 	'ega':         ('EGA', 'as EGA 16-color pixel art'),
+	'fauvism':     ('Fauvism', 'in the style of Fauvism'),
 	'lithograph':  ('Lithograph', 'as a lithograph print'),
 	'monet':       ('Monet', 'Monet-inspired'),
 	'naive':       ('Naive', 'naive art style'),

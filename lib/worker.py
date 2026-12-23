@@ -145,14 +145,19 @@ def redraw_picture(typing, chat_id, message_id, file_id, caption, command, what,
 	if pending and edit_message_id:
 		pending.start()
 	print(f"Detected a picture to {what}; downloading from telegram")
-	image_url = telegram.getFileURL(file_id)
-	if not image_url:
-		return error_to_telegram(chat_id, "error fetching image from Telegram", message_id)
-	success, cropped, image_data = prepare_image(image_url)
-	if not success:
-		return error_to_telegram(chat_id, image_data, message_id)
-	print(f"Uploading image to OpenRouter to {what}")
-	success, image = redraw(image_data)
+	pictures = [] # the picture to change, then any reference picture sent with it
+	for i, one in enumerate(file_id.split(' ')):
+		image_url = telegram.getFileURL(one)
+		if not image_url:
+			return error_to_telegram(chat_id, "error fetching image from Telegram", message_id)
+		success, was_cropped, image_data = prepare_image(image_url, square=(i == 0)) # a reference keeps its shape: cropping could cut off part of a logo
+		if not success:
+			return error_to_telegram(chat_id, image_data, message_id)
+		if i == 0:
+			cropped = was_cropped
+		pictures.append(image_data)
+	print(f"Uploading image to OpenRouter to {what}" + (" with a reference picture" if len(pictures) > 1 else ""))
+	success, image = redraw(*pictures)
 	if not success:
 		return error_to_telegram(chat_id, image or "The image model returned nothing.", message_id)
 	sent = False
@@ -185,11 +190,12 @@ def upscale_picture(typing, chat_id, message_id, file_id, prompt, command, model
 
 def strict_picture(typing, chat_id, message_id, file_id, prompt, command, model, style=None, pending=None, edit_message_id=None):
 	"""A picture posted with #strict and an instruction in its caption: one image of that picture changed as the
-	instruction says, with none of the extra styles and viewpoints that variations add."""
+	instruction says, with none of the extra styles and viewpoints that variations add. file_id can also be two,
+	separated by a space: the picture to change and a reference picture for the instruction ("replace the logo with this")."""
 	note = without_tag(STRICT, prompt)
 	if not note:
 		return error_to_telegram(chat_id, "Add what you want changed, for example: #strict make it night time", message_id)
-	redraw_picture(typing, chat_id, message_id, file_id, note, command, 'change as asked', lambda image: openrouter.strict(image, note, model), style,
+	redraw_picture(typing, chat_id, message_id, file_id, note, command, 'change as asked', lambda image, *references: openrouter.strict(image, note, model, references), style,
 		keyboard=telegram.retryKeyboard(command), pending=pending, edit_message_id=edit_message_id)
 
 def parse_command(message, botName):
@@ -248,7 +254,7 @@ class Pending:
 			self.thread.start()
 
 	def _keyboard(self, busy):
-		if self.button['action'] in ('s', 'u', 't'): # Retry under a #strict, #upscale or technical picture
+		if self.button['action'] in ('s', 'u'): # Retry under a #strict or #upscale result
 			return telegram.retryKeyboard(self.command, pending=busy, action=self.button['action'])
 		return telegram.imageKeyboard(self.command, self.button['style'], pending=(self.button['action'], self.button['target']) if busy else None)
 
@@ -358,53 +364,25 @@ def _process_request(typing, pending, service, chat_id, user, message, botName, 
 					if saved:
 						base = saved
 						print("Remix: reusing the saved prompt, no text model call")
-				technical = False
-				aspect = None # a technical picture's planned shape; others are square
-				if edit_message_id:
-					# a button on a technical picture: reuse the prompt and shape worked out for it, so every version agrees
-					saved = (store.get(chat_id, edit_message_id) or {}).get('images', {}).values()
-					planned_image = next((image for image in saved if (image.get('base') or '').startswith(openrouter.TECHNICAL_HEADER)), None)
-					if planned_image:
-						base, aspect, technical = planned_image['base'], planned_image.get('aspect'), True
-						print("Reusing the technical picture's planned prompt")
 				if not base:
 					if len(message.split()) < MIN_PROMPT_WORDS: # only reachable from a button press
 						# a button press on a very short prompt: have the text model flesh it out so it still works
 						message = openrouter.expand(message, MIN_PROMPT_WORDS)
 						print("Expanded short prompt:", message)
 					base = message
-					if not is_button: # a new prompt: a diagram or schematic must get its facts right before it is drawn
-						planned = openrouter.plan(message)
-						print("Prompt kind:", (planned or {}).get('kind', 'unknown (used unchanged)'))
-						if planned and planned['kind'] == 'technical':
-							try:
-								base = openrouter.technical_prompt(message, planned)
-								aspect = planned.get('aspect_ratio')
-								technical = True
-								print("Technical prompt", aspect or '1:1', base)
-							except Exception as e: # an answer shaped wrongly: draw the prompt as it was
-								print("Building the technical prompt failed, using the prompt unchanged:", repr(e), file=stderr)
-					if style_key and style_key not in VIEWPOINTS and not technical:
+					if style_key and style_key not in VIEWPOINTS:
 						# a cheap text model removes words that fight the style (a camera angle fights none)
 						base = openrouter.remix(message, STYLES[style_key][1]) or message
-				technical = technical or base.startswith(openrouter.TECHNICAL_HEADER) # e.g. a Remix that reused it
 				print("Sending prompt to OpenRouter:", model, style_key)
 				styled = base
-				if style_key and technical: # its own line, after the rules, so it can't read as one of them
-					styled = base + '\nStyle: ' + STYLES[style_key][1] + '.'
-				elif style_key: # then we append a short style phrase
+				if style_key: # then we append a short style phrase
 					styled = with_style(base, style_key, fix=openrouter.fix_style)
-				if style_key:
 					print("Styled prompt:", styled)
-				success, image_url = openrouter.generate(styled, model, aspect)
+				success, image_url = openrouter.generate(styled, model)
 				if success:
 					print("Sending result to Telegram")
 					caption = styled # show the prompt that was actually used
-					if technical: # not the long planned prompt: what was asked for (and the style)
-						caption = with_style(prompt, style_key) if style_key else prompt
-					# a technical picture gets just Retry ('t': the same facts, drawn again in place); style buttons would only
-					# decorate what has to be correct
-					keyboard = telegram.retryKeyboard(command, action='t') if technical else telegram.imageKeyboard(command, style_key)
+					keyboard = telegram.imageKeyboard(command, style_key)
 					# Button presses replace the image in place; if that fails, post a new one instead
 					sent = False
 					if edit_message_id:
@@ -425,7 +403,7 @@ def _process_request(typing, pending, service, chat_id, user, message, botName, 
 							# the old message couldn't be edited, so this is a new one: bring its earlier images along
 							store.carry_over(chat_id, edit_message_id, sent['message_id'])
 						# remember the image (by Telegram file_id) so the buttons can switch back to it
-						store.save_image(chat_id, sent['message_id'], prompt, command, style_key, sent['file_id'], caption, base, aspect=aspect)
+						store.save_image(chat_id, sent['message_id'], prompt, command, style_key, sent['file_id'], caption, base)
 					if config_archive:
 						image_bytesio = download_file(image_url)
 						filename = config_archive_dir + '/image_' + str(now) + '.' + image_type(image_url)[0]
@@ -474,7 +452,9 @@ def bytesio_to_file(image_bytesio, filename):
 		print("Saved", filename)
 	return
 
-def prepare_image(image_url):
+def prepare_image(image_url, square=True):
+	"""(True, cropped, PNG bytes) of the picture at image_url, centre-cropped to a square unless square is False, and
+	made smaller until it fits config_max_upload_size; or (False, False, a message for the user)."""
 	try:
 		from PIL import Image
 	except ModuleNotFoundError:
@@ -494,7 +474,7 @@ def prepare_image(image_url):
 		return False, False, message
 	width, height = im.size
 	cropped=False
-	if width != height:
+	if width != height and square:
 		print("Cropping to center while preserving shortest edge")
 		crop = min(width, height)
 		left = (width - crop) // 2
@@ -514,7 +494,7 @@ def prepare_image(image_url):
 		filesize = len(image_bytesio)
 		size_deviation = filesize / config_max_upload_size
 		print("Resizing from {:,} px; {:,} bytes; factor: {:.3f}".format(im.size[0], filesize, size_deviation))
-		new_width = new_height = im.size[0] / size_deviation**0.55
+		new_width, new_height = (side / size_deviation**0.55 for side in im.size)
 		# resize from original to preserve quality
 		# im = im_backup.resize((int(new_width), int(new_height)))
 		# resize successively to increase speed
